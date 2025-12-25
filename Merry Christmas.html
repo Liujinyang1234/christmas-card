@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Merry Christmas</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Great+Vibes&display=swap" rel="stylesheet">
+
+    <style>
+        body { 
+            margin: 0;
+            overflow: hidden; background-color: #000; 
+            font-family: 'Helvetica Neue', 'PingFang SC', sans-serif; 
+            display: flex; justify-content: center; align-items: center; 
+            height: 100vh; user-select: none;
+            touch-action: none; -webkit-touch-callout: none;
+        }
+
+        #canvas-wrapper {
+            position: relative;
+            width: 100%; height: 100%;
+            background: radial-gradient(circle at center, #1a1a1a 0%, #000000 100%);
+            overflow: hidden;
+        }
+
+        #canvas-container { width: 100%; height: 100%; display: block; }
+        
+        #ui-layer {
+            position: absolute;
+            top: 30px; left: 0; right: 0;
+            text-align: center; pointer-events: none; z-index: 10;
+            padding: 0 20px;
+        }
+
+        h1 {
+            font-family: 'Great Vibes', cursive;
+            font-weight: 400; letter-spacing: 2px; 
+            font-size: 5rem;
+            margin: 0;
+            color: #ffe6a1;
+            text-shadow: 0 0 20px rgba(255, 230, 161, 0.8), 0 0 40px rgba(255, 215, 0, 0.6);
+            animation: breathe 4s infinite ease-in-out;
+        }
+
+        /* --- 🎅 圣诞老人动画层 --- */
+        #santa-layer {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 100;
+            overflow: hidden;
+            display: none;
+        }
+
+        .santa-container {
+            position: absolute;
+            top: 40%;
+            left: -100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            /* 稍微抬头往上飞 */
+            transform: rotate(-5deg);
+            will-change: left;
+            /* 增加滤镜让画面更柔和 */
+            filter: drop-shadow(0 10px 10px rgba(0,0,0,0.5));
+        }
+
+        /* SVG 容器 */
+        .santa-visual {
+            width: 320px;
+            height: auto;
+            position: relative;
+        }
+        
+        /* 魔法拖尾粒子效果 */
+        .santa-visual::after {
+            content: '';
+            position: absolute;
+            top: 60%; right: -20px;
+            width: 180px; height: 10px;
+            background: radial-gradient(circle, rgba(255,215,0,0.8) 0%, transparent 70%);
+            box-shadow: 0 0 20px rgba(255,215,0,0.6);
+            filter: blur(5px);
+            z-index: -1;
+            animation: sparkle 0.5s infinite alternate;
+        }
+
+        @keyframes sparkle {
+            0% { opacity: 0.6; transform: scale(1); }
+            100% { opacity: 1; transform: scale(1.2); }
+        }
+
+        .message-bubble {
+            font-family: 'Ma Shan Zheng', cursive; 
+            background: rgba(255, 255, 255, 0.95);
+            color: #b22222; /* 圣诞红 */
+            padding: 15px 25px;
+            border-radius: 15px;
+            font-size: 1.5rem;
+            border: 2px solid #b22222;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.4);
+            max-width: 80vw;
+            text-align: center;
+            position: relative;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.5s ease-out;
+            margin-bottom: 10px;
+        }
+        
+        .message-bubble::after {
+            content: '';
+            position: absolute;
+            bottom: -10px; left: 50%;
+            margin-left: -10px;
+            border-width: 10px 10px 0;
+            border-style: solid;
+            border-color: #b22222 transparent transparent;
+        }
+
+        .show-msg {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        @media (max-width: 768px) {
+            h1 { font-size: 3rem; margin-top: 20px; }
+            #ui-layer { top: 10px; }
+            .santa-visual { width: 220px; }
+            .message-bubble { font-size: 1.1rem; padding: 10px 15px; }
+        }
+
+        @keyframes breathe {
+            0%, 100% { opacity: 0.9; transform: scale(1); filter: brightness(1); }
+            50% { opacity: 1; transform: scale(1.05); filter: brightness(1.2); }
+        }
+    </style>
+    
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+<body>
+
+    <div id="canvas-wrapper">
+        <div id="canvas-container"></div>
+        <div id="ui-layer">
+            <h1>Merry Christmas</h1>
+        </div>
+        
+        <div id="santa-layer">
+            <div class="santa-container" id="santa-group">
+                <div class="message-bubble" id="santa-msg">圣诞快乐</div>
+                
+                <svg class="santa-visual" viewBox="0 0 400 200" xmlns="http://www.w3.org/2000/svg">
+                    <g transform="translate(20, 50) scale(0.8)">
+                         <path fill="#8B4513" d="M260,20 L260,50 M260,30 L280,10 M260,35 L240,15" stroke="#8B4513" stroke-width="5" stroke-linecap="round"/>
+                        <path fill="#A0522D" d="M220,50 Q280,50 300,80 Q300,130 280,140 L280,180 M220,140 L220,180 M240,140 L240,180 M260,140 L260,180" stroke="#A0522D" stroke-width="15" stroke-linecap="round"/>
+                        <ellipse cx="250" cy="50" rx="25" ry="20" fill="#A0522D"/>
+                        <circle cx="270" cy="50" r="5" fill="#FF0000" />
+                        <line x1="230" y1="60" x2="150" y2="80" stroke="#FFD700" stroke-width="2"/>
+                    </g>
+
+                    <g transform="translate(-20, 60) scale(0.9)">
+                        <path fill="none" stroke="#FFD700" stroke-width="6" d="M40,130 Q100,130 140,110 Q150,100 160,110"/>
+                        <path fill="#B22222" d="M50,110 L130,110 Q140,110 140,90 L120,60 L40,60 Q30,60 30,80 Z" />
+                        <path fill="none" stroke="#FFD700" stroke-width="3" d="M40,70 L120,70"/>
+                    </g>
+
+                    <g transform="translate(-10, 45) scale(0.9)">
+                        <path fill="#FF0000" d="M60,80 Q80,80 90,80 L90,50 Q75,40 60,50 Z"/>
+                        <circle cx="75" cy="40" r="15" fill="#FFE4C4"/>
+                        <path fill="#FFFFFF" d="M65,45 Q75,65 85,45 Q85,55 65,55 Z"/>
+                        <path fill="#FF0000" d="M60,35 Q75,10 90,35"/>
+                        <circle cx="90" cy="35" r="4" fill="#FFFFFF"/>
+                        <path fill="none" stroke="#FF0000" stroke-width="8" stroke-linecap="round" d="M80,60 L100,55"/>
+                        <circle cx="100" cy="55" r="5" fill="#FFFFFF"/>
+                    </g>
+                </svg>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+        import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+        import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+        // --- 核心配置 ---
+        const CONFIG = {
+            goldCount: 500, silverCount: 500, gemCount: 300, emeraldCount: 300, 
+            dustCount: 6000, 
+            treeHeight: 90, trunkHeight: 18, maxRadius: 32, 
+            camDistance: 140, 
+            bloomStrength: 1.2, bloomThreshold: 0.1, bloomRadius: 0.7,
+            snowCount: 3000, 
+            ballRadius: 0.6, orbitSpiralTurns: 3.5, maxOrbitBalls: 1500,
+            giftCount: 8 
+        };
+        
+        let scene, camera, renderer, composer, controls;
+        let mainGroup = new THREE.Group();
+        let snowSystem, orbitBallsMesh;
+        let giftMeshes = []; 
+        
+        let goldMesh, silverMesh, gemMesh, emeraldMesh, dustSystem;
+        let logicData = { 
+            gold: [], silver: [], gem: [], emerald: [], dust: [], star: null,
+            snow: [], orbitBalls: [] 
+        };
+
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+        let mouseDownTime = 0;
+        
+        // --- 🇨🇳 祝福语库 ---
+        const BLESSINGS = [
+            "🎄 圣诞快乐，愿你岁岁常欢愉，年年皆胜意！",
+            "🎁 礼物虽轻，情意永恒，愿你被世界温柔以待。",
+            "✨ 愿星光照亮你的前程，平安喜乐常伴左右。",
+            "🍎 记得吃平安果，祝你新的一年好运连连！",
+            "❄️ 在这个寒冷的冬天，愿这份祝福带给你温暖。",
+            "🦌 麋鹿踏雪而来，为你送上最真挚的祝福！",
+            "🎆 愿你三冬暖，愿你春不寒，圣诞快乐！",
+            "💖 心想事成，万事如意，Happy New Year!"
+        ];
+
+        const dummy = new THREE.Object3D();
+        let time = 0;
+
+        function initThree() {
+            const wrapper = document.getElementById('canvas-wrapper');
+            const container = document.getElementById('canvas-container');
+            
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x010101); 
+            scene.fog = new THREE.FogExp2(0x010101, 0.003);
+
+            camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
+            
+            const aspect = window.innerWidth / window.innerHeight;
+            if (aspect < 1.0) {
+                camera.position.set(0, 20, CONFIG.camDistance * 1.5);
+            } else {
+                camera.position.set(0, 15, CONFIG.camDistance);
+            }
+
+            renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance", stencil: false });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.2;
+            container.appendChild(renderer.domElement);
+
+            controls = new OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true; 
+            controls.dampingFactor = 0.05;
+            controls.autoRotate = false;
+            controls.target.set(0, 5, 0);
+            controls.minDistance = 50;
+            controls.maxDistance = 300;
+
+            const pmremGenerator = new THREE.PMREMGenerator(renderer);
+            scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.3);
+            scene.add(ambientLight);
+            const spotLight = new THREE.SpotLight(0xffddaa, 150);
+            spotLight.position.set(30, 100, 50); spotLight.angle = Math.PI / 4; spotLight.penumbra = 1;
+            scene.add(spotLight);
+            const blueLight = new THREE.PointLight(0x4488ff, 80, 200);
+            blueLight.position.set(-40, -30, 40);
+            scene.add(blueLight);
+            
+            const renderScene = new RenderPass(scene, camera);
+            const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1.5, 0.4, 0.85);
+            bloomPass.threshold = CONFIG.bloomThreshold;
+            bloomPass.strength = CONFIG.bloomStrength;
+            bloomPass.radius = CONFIG.bloomRadius;
+            composer = new EffectComposer(renderer);
+            composer.addPass(renderScene);
+            composer.addPass(bloomPass);
+
+            createMaterialsAndMeshes();
+            createDust(); 
+            createStarField(); 
+            createSnow(); 
+            createOrbitBalls(); 
+            createExquisiteGifts(); 
+
+            scene.add(mainGroup);
+            
+            window.addEventListener('resize', onWindowResize);
+            const canvas = renderer.domElement;
+            canvas.addEventListener('pointerdown', onPointerDown);
+            canvas.addEventListener('pointerup', onPointerUp);
+        }
+
+        // --- 🎁 精致礼物盒 (物理材质 + 几何组合) ---
+        function createExquisiteGifts() {
+            const matRed = new THREE.MeshPhysicalMaterial({ 
+                color: 0xdc143c, metalness: 0.1, roughness: 0.2, clearcoat: 1.0, clearcoatRoughness: 0.1 
+            });
+            const matGreen = new THREE.MeshPhysicalMaterial({ 
+                color: 0x006400, metalness: 0.1, roughness: 0.2, clearcoat: 1.0, clearcoatRoughness: 0.1 
+            });
+            const matGoldRibbon = new THREE.MeshPhysicalMaterial({ 
+                color: 0xffd700, metalness: 0.8, roughness: 0.2, emissive: 0x443300, emissiveIntensity: 0.2 
+            });
+            const matSilverRibbon = new THREE.MeshPhysicalMaterial({ 
+                color: 0xe0e0e0, metalness: 0.8, roughness: 0.2 
+            });
+
+            const bottomY = -CONFIG.treeHeight / 2 + CONFIG.trunkHeight + 5;
+            const topY = CONFIG.treeHeight / 2 - 10;
+
+            for (let i = 0; i < CONFIG.giftCount; i++) {
+                const isRed = Math.random() > 0.5;
+                const giftGroup = new THREE.Group();
+                const boxMat = isRed ? matRed : matGreen;
+                const ribbonMat = isRed ? matGoldRibbon : matSilverRibbon;
+
+                // 盒体
+                const bodyGeo = new THREE.BoxGeometry(4, 3.5, 4);
+                const body = new THREE.Mesh(bodyGeo, boxMat);
+                body.position.y = 1.75;
+                giftGroup.add(body);
+
+                // 盒盖
+                const lidGeo = new THREE.BoxGeometry(4.2, 0.8, 4.2);
+                const lid = new THREE.Mesh(lidGeo, boxMat);
+                lid.position.y = 3.5; 
+                giftGroup.add(lid);
+
+                // 丝带
+                const ribbonV = new THREE.Mesh(new THREE.BoxGeometry(4.3, 3.6, 0.6), ribbonMat);
+                ribbonV.position.y = 1.8;
+                giftGroup.add(ribbonV);
+                const ribbonH = new THREE.Mesh(new THREE.BoxGeometry(0.6, 3.6, 4.3), ribbonMat);
+                ribbonH.position.y = 1.8;
+                giftGroup.add(ribbonH);
+
+                // 蝴蝶结
+                const bowGeo = new THREE.TorusGeometry(0.8, 0.2, 8, 20, Math.PI * 2);
+                const bow1 = new THREE.Mesh(bowGeo, ribbonMat);
+                bow1.position.set(0, 4.0, 0);
+                bow1.rotation.set(Math.PI/2, 0, Math.PI/4);
+                giftGroup.add(bow1);
+                
+                const bow2 = new THREE.Mesh(bowGeo, ribbonMat);
+                bow2.position.set(0, 4.0, 0);
+                bow2.rotation.set(Math.PI/2, 0, -Math.PI/4);
+                giftGroup.add(bow2);
+
+                const h = bottomY + Math.random() * (topY - bottomY);
+                const rBase = getCanopyRadius(h);
+                const r = rBase + 1.5; 
+                const theta = Math.random() * Math.PI * 2;
+
+                giftGroup.position.set(r * Math.cos(theta), h, r * Math.sin(theta));
+                giftGroup.rotation.set(Math.random()*0.3, Math.random()*Math.PI, Math.random()*0.3);
+
+                mainGroup.add(giftGroup);
+                
+                body.userData = { isGift: true, parentGroup: giftGroup };
+                giftMeshes.push(body);
+            }
+        }
+
+        function onPointerDown(event) {
+            mouseDownTime = Date.now();
+        }
+
+        function onPointerUp(event) {
+            const timeDiff = Date.now() - mouseDownTime;
+            if (timeDiff > 300) return; 
+
+            const rect = renderer.domElement.getBoundingClientRect();
+            mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+            mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(giftMeshes);
+            
+            if (intersects.length > 0) {
+                const hit = intersects[0].object;
+                if (hit.userData.isGift) {
+                    triggerSanta(hit);
+                }
+            }
+        }
+
+        // --- 🎅 动画逻辑 ---
+        let isAnimating = false;
+        function triggerSanta(giftMesh) {
+            if (isAnimating) return;
+            isAnimating = true;
+
+            const layer = document.getElementById('santa-layer');
+            const group = document.getElementById('santa-group');
+            const msgEl = document.getElementById('santa-msg');
+
+            const text = BLESSINGS[Math.floor(Math.random() * BLESSINGS.length)];
+            msgEl.innerText = text;
+            msgEl.classList.remove('show-msg'); 
+
+            layer.style.display = 'block';
+            group.style.transition = 'none';
+            group.style.left = '-100%'; 
+            group.offsetHeight; 
+
+            setTimeout(() => {
+                // 优雅飞入
+                group.style.transition = 'left 2.0s cubic-bezier(0.25, 1, 0.5, 1)';
+                const centerPos = (window.innerWidth / 2) - (group.clientWidth / 2);
+                group.style.left = centerPos + 'px'; 
+
+                setTimeout(() => {
+                    msgEl.classList.add('show-msg');
+                    
+                    setTimeout(() => {
+                         msgEl.classList.remove('show-msg');
+                         
+                         // 飞离
+                         group.style.transition = 'left 1.5s ease-in';
+                         group.style.left = '150%';
+                         
+                         setTimeout(() => {
+                             layer.style.display = 'none';
+                             isAnimating = false;
+                         }, 1500);
+
+                    }, 2500); 
+
+                }, 2000); 
+
+            }, 50);
+        }
+
+        function getCanopyRadius(y) {
+            const topY = CONFIG.treeHeight / 2;
+            const bottomCanopyY = -CONFIG.treeHeight / 2 + CONFIG.trunkHeight;
+            if (y < bottomCanopyY) return 4.5;
+            const ratio = (y - bottomCanopyY) / (topY - bottomCanopyY);
+            return CONFIG.maxRadius * (1 - ratio);
+        }
+
+        function createOrbitBalls() {
+            const geo = new THREE.SphereGeometry(CONFIG.ballRadius, 16, 16);
+            const mat = new THREE.MeshPhysicalMaterial({
+                roughness: 0.1, metalness: 0.9, clearcoat: 1.0,
+                emissiveIntensity: 0.5
+            });
+
+            orbitBallsMesh = new THREE.InstancedMesh(geo, mat, CONFIG.maxOrbitBalls);
+            orbitBallsMesh.instanceMatrix.setUsage(THREE.StaticDrawUsage); 
+            
+            const colors = new Float32Array(CONFIG.maxOrbitBalls * 3);
+            const color = new THREE.Color();
+            const palette = [0xdc143c, 0xffd700, 0x4169e1, 0xc0c0c0];
+
+            const topY = CONFIG.treeHeight / 2 - 2;
+            const bottomY = -CONFIG.treeHeight / 2 + CONFIG.trunkHeight + 8; 
+            const totalHeight = topY - bottomY;
+            const totalAngle = CONFIG.orbitSpiralTurns * Math.PI * 2;
+            const samples = 2000;
+            const points = [];
+            
+            for (let i = 0; i <= samples; i++) {
+                const t = i / samples;
+                const h = topY - t * totalHeight;
+                const angle = t * totalAngle;
+                const r = getCanopyRadius(h) + 4.0;
+                points.push(new THREE.Vector3(r * Math.cos(angle), h, r * Math.sin(angle)));
+            }
+
+            let ballCount = 0;
+            let currentDist = 0;
+            const targetDist = CONFIG.ballRadius * 2.0; 
+            placeBall(0, points[0]);
+            ballCount++;
+
+            for (let i = 0; i < points.length - 1; i++) {
+                const p1 = points[i];
+                const p2 = points[i+1];
+                const dist = p1.distanceTo(p2);
+                currentDist += dist;
+                if (currentDist >= targetDist) {
+                    placeBall(ballCount, p2);
+                    color.setHex(palette[ballCount % palette.length]);
+                    color.toArray(colors, ballCount * 3);
+                    ballCount++;
+                    currentDist = 0; 
+                    if (ballCount >= CONFIG.maxOrbitBalls) break;
+                }
+            }
+            orbitBallsMesh.count = ballCount;
+            orbitBallsMesh.instanceColor = new THREE.InstancedBufferAttribute(colors, 3);
+            orbitBallsMesh.instanceMatrix.needsUpdate = true;
+            mainGroup.add(orbitBallsMesh);
+            
+            function placeBall(index, pos) {
+                dummy.position.copy(pos);
+                dummy.rotation.set(0, 0, 0);
+                dummy.scale.setScalar(1.0);
+                dummy.updateMatrix();
+                orbitBallsMesh.setMatrixAt(index, dummy.matrix);
+            }
+        }
+
+        function createDust() {
+            const geo = new THREE.BufferGeometry();
+            const pos = new Float32Array(CONFIG.dustCount * 3);
+            const bottomY = -CONFIG.treeHeight / 2;
+            const trunkTopY = bottomY + CONFIG.trunkHeight;
+            const treeTopY = CONFIG.treeHeight / 2;
+
+            for(let i=0; i<CONFIG.dustCount; i++) {
+                let h, r, theta;
+                if (Math.random() < 0.30) { 
+                    h = bottomY + Math.random() * CONFIG.trunkHeight;
+                    r = Math.random() * 4.5;
+                } else {
+                    const h_ratio = Math.pow(Math.random(), 2.5);
+                    h = trunkTopY + h_ratio * (treeTopY - trunkTopY);
+                    const maxR = getCanopyRadius(h);
+                    r = Math.sqrt(Math.random()) * maxR;
+                }
+                theta = Math.random() * Math.PI * 2;
+                pos[i*3] = r*Math.cos(theta); pos[i*3+1] = h; pos[i*3+2] = r*Math.sin(theta);
+                logicData.dust.push({
+                    currentPos: new THREE.Vector3(pos[i*3], h, pos[i*3+2]),
+                    velocity: Math.random() * 0.04 + 0.02,
+                    isTrunk: h < trunkTopY 
+                });
+            }
+            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            const mat = new THREE.PointsMaterial({ color: 0xffdd44, size: 0.7, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false });
+            dustSystem = new THREE.Points(geo, mat);
+            mainGroup.add(dustSystem);
+        }
+
+        function createMaterialsAndMeshes() {
+            const goldMat = new THREE.MeshPhysicalMaterial({ color: 0xffaa00, metalness: 1.0, roughness: 0.15, clearcoat: 1.0, emissive: 0xaa5500, emissiveIntensity: 0.1 });
+            const silverMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0.9, roughness: 0.2, clearcoat: 1.0 });
+            const gemMat = new THREE.MeshPhysicalMaterial({ color: 0xff0044, metalness: 0.1, roughness: 0.0, transmission: 0.6, thickness: 1.5, emissive: 0x550011, emissiveIntensity: 0.4 });
+            const emeraldMat = new THREE.MeshPhysicalMaterial({ color: 0x00aa55, metalness: 0.2, roughness: 0.1, transmission: 0.5, thickness: 1.5, emissive: 0x002211, emissiveIntensity: 0.3 });
+            
+            goldMesh = createInstancedMesh(new THREE.SphereGeometry(0.7, 12, 12), goldMat, CONFIG.goldCount, logicData.gold);
+            silverMesh = createInstancedMesh(new THREE.BoxGeometry(0.8, 0.8, 0.8), silverMat, CONFIG.silverCount, logicData.silver);
+            gemMesh = createInstancedMesh(new THREE.OctahedronGeometry(0.8, 0), gemMat, CONFIG.gemCount, logicData.gem);
+            emeraldMesh = createInstancedMesh(new THREE.ConeGeometry(0.5, 1.2, 6), emeraldMat, CONFIG.emeraldCount, logicData.emerald);
+
+            const starShape = new THREE.Shape();
+            const points = 5;
+            const outerRadius = 2.5; 
+            const innerRadius = 1.2;
+            for (let i = 0; i < points * 2; i++) {
+                const r = (i % 2 === 0) ? outerRadius : innerRadius;
+                const a = (i / (points * 2)) * Math.PI * 2 + Math.PI / 2; 
+                const x = Math.cos(a) * r;
+                const y = Math.sin(a) * r;
+                if (i === 0) starShape.moveTo(x, y);
+                else starShape.lineTo(x, y);
+            }
+            starShape.closePath();
+            const starGeo = new THREE.ExtrudeGeometry(starShape, { depth: 0.5, bevelEnabled: true, bevelThickness: 0.2, bevelSize: 0.1, bevelSegments: 2 });
+            starGeo.center();
+            const starMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0.8, roughness: 0.2, emissive: 0xffffee, emissiveIntensity: 0.8 });
+            const star = new THREE.Mesh(starGeo, starMat);
+            star.userData = { treePos: new THREE.Vector3(0, CONFIG.treeHeight/2 + 3, 0) };
+            star.position.copy(star.userData.treePos);
+            mainGroup.add(star);
+            logicData.star = star;
+        }
+        
+        function createInstancedMesh(geo, mat, count, dataArray) {
+            const mesh = new THREE.InstancedMesh(geo, mat, count);
+            mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+            mainGroup.add(mesh);
+            const bottomCanopyY = -CONFIG.treeHeight / 2 + CONFIG.trunkHeight;
+            const topY = CONFIG.treeHeight / 2;
+            for (let i = 0; i < count; i++) {
+                const h = bottomCanopyY + Math.random() * (topY - bottomCanopyY);
+                const rMax = getCanopyRadius(h);
+                const r = rMax * (0.7 + Math.random() * 0.4);
+                const theta = Math.random() * Math.PI * 2;
+                const treePos = new THREE.Vector3(r * Math.cos(theta), h, r * Math.sin(theta));
+                dataArray.push({
+                    treePos: treePos, currentPos: treePos.clone(), scale: 0.6 + Math.random() * 0.8,
+                    rotSpeed: new THREE.Euler(Math.random()*0.02, Math.random()*0.02, 0),
+                    rotation: new THREE.Euler(Math.random()*Math.PI, Math.random()*Math.PI, 0)
+                });
+            }
+            return mesh;
+        }
+
+        function createStarField() {
+            const geo = new THREE.BufferGeometry();
+            const pos = [];
+            for(let i=0; i<1000; i++) pos.push((Math.random()-0.5)*1200, (Math.random()-0.5)*1200, (Math.random()-0.5)*1200);
+            geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+            const stars = new THREE.Points(geo, new THREE.PointsMaterial({color: 0x888888, size: 1.5, transparent: true, opacity: 0.4}));
+            scene.add(stars);
+        }
+
+        function createSnow() {
+            const geo = new THREE.BufferGeometry();
+            const pos = new Float32Array(CONFIG.snowCount * 3);
+            const velocities = [];
+            for (let i = 0; i < CONFIG.snowCount; i++) {
+                pos[i * 3] = (Math.random() - 0.5) * 400;
+                pos[i * 3 + 1] = Math.random() * 300 + 50;
+                pos[i * 3 + 2] = (Math.random() - 0.5) * 400;
+                velocities.push({ y: -Math.random() * 0.6 - 0.3, xDrift: (Math.random() - 0.5) * 0.3, zDrift: (Math.random() - 0.5) * 0.3 });
+            }
+            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            logicData.snow = velocities;
+            const mat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.9, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending });
+            snowSystem = new THREE.Points(geo, mat);
+            scene.add(snowSystem);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            time += 0.01;
+            controls.update();
+
+            mainGroup.rotation.y += 0.003;
+
+            updateMeshLogic(goldMesh, logicData.gold);
+            updateMeshLogic(silverMesh, logicData.silver);
+            updateMeshLogic(gemMesh, logicData.gem);
+            updateMeshLogic(emeraldMesh, logicData.emerald);
+
+            if (logicData.star) {
+                logicData.star.rotation.y -= 0.03;
+                logicData.star.position.y = logicData.star.userData.treePos.y + Math.sin(time * 1.5) * 0.8;
+            }
+            
+            updateDustLogic();
+            updateSnowLogic();
+            
+            if(orbitBallsMesh) {
+                orbitBallsMesh.rotation.y += 0.005;
+            }
+
+            composer.render();
+        }
+
+        function updateSnowLogic() {
+            const positions = snowSystem.geometry.attributes.position.array;
+            const velocities = logicData.snow;
+            for (let i = 0; i < CONFIG.snowCount; i++) {
+                positions[i * 3] += velocities[i].xDrift + Math.sin(time + i) * 0.1;
+                positions[i * 3 + 1] += velocities[i].y;
+                positions[i * 3 + 2] += velocities[i].zDrift + Math.cos(time + i) * 0.1;
+
+                if (positions[i * 3 + 1] < -150) { 
+                    positions[i * 3 + 1] = 150 + Math.random() * 50;
+                    positions[i * 3] = (Math.random() - 0.5) * 400;
+                    positions[i * 3 + 2] = (Math.random() - 0.5) * 400;
+                }
+            }
+            snowSystem.geometry.attributes.position.needsUpdate = true;
+        }
+
+        function updateMeshLogic(mesh, dataArray) {
+            for (let i = 0; i < dataArray.length; i++) {
+                const item = dataArray[i];
+                item.rotation.x += item.rotSpeed.x; item.rotation.y += item.rotSpeed.y;
+                dummy.position.copy(item.treePos); dummy.rotation.copy(item.rotation); dummy.scale.setScalar(item.scale);
+                dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix);
+            }
+            mesh.instanceMatrix.needsUpdate = true;
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight); composer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function updateDustLogic() {
+            const positions = dustSystem.geometry.attributes.position.array;
+            const bottomY = -CONFIG.treeHeight / 2;
+            const trunkTopY = bottomY + CONFIG.trunkHeight;
+            
+            for(let i=0; i<logicData.dust.length; i++) {
+                const item = logicData.dust[i];
+                item.currentPos.y += item.velocity;
+                
+                if(item.currentPos.y > CONFIG.treeHeight/2) {
+                    if (Math.random() < 0.30) { 
+                        item.isTrunk = true;
+                        item.currentPos.y = bottomY;
+                        const r = Math.random() * 4.5;
+                        const theta = Math.random() * Math.PI * 2;
+                        item.currentPos.x = r * Math.cos(theta);
+                        item.currentPos.z = r * Math.sin(theta);
+                    } else {
+                        item.isTrunk = false;
+                        item.currentPos.y = trunkTopY + Math.random() * 2.0;
+                        const maxR = getCanopyRadius(trunkTopY);
+                        const r = Math.sqrt(Math.random()) * maxR; 
+                        const theta = Math.random() * Math.PI * 2;
+                        item.currentPos.x = r * Math.cos(theta);
+                        item.currentPos.z = r * Math.sin(theta);
+                    }
+                } else {
+                    let rMax = item.isTrunk ? 4.5 : getCanopyRadius(item.currentPos.y) + 1;
+                    const rCurr = Math.sqrt(item.currentPos.x**2 + item.currentPos.z**2);
+                    if(rCurr > rMax) { 
+                        item.currentPos.x *= 0.95;
+                        item.currentPos.z *= 0.95; 
+                    }
+                }
+
+                positions[i*3] = item.currentPos.x;
+                positions[i*3+1] = item.currentPos.y; 
+                positions[i*3+2] = item.currentPos.z;
+            }
+            dustSystem.geometry.attributes.position.needsUpdate = true;
+        }
+
+        initThree();
+        animate();
+    </script>
+</body>
+</html>
